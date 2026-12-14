@@ -12,7 +12,15 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#eef1f4;color:#17212b;font-family:-apple-system,system-ui,sans-serif}
 #app{display:flex;gap:12px;height:100vh;height:100dvh;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
-#boardwrap{flex:1;min-width:0;min-height:0}
+#boardwrap{flex:1;min-width:0;min-height:0;position:relative}
+#stage{position:absolute;inset:0;background:#fff;border-radius:18px;border:3px solid #17212b;display:flex;flex-direction:column;overflow:auto}
+#stage:empty{display:none}
+.side{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:16px 28px}
+.side.far{transform:rotate(180deg)}
+.side small{font-size:18px;font-weight:700;color:#5b6773}
+.side div{font-size:clamp(24px,3.4vw,42px);font-weight:700;line-height:1.2}
+.side strong{font-size:clamp(28px,4vw,48px);background:#fdd86b;border-radius:12px;padding:2px 18px}
+.mid{display:flex;gap:10px;justify-content:center;padding:10px;border-block:2px dashed #7b8794}
 #board{width:100%;height:100%;display:block;touch-action:manipulation}
 #side{width:350px;flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
 .card{background:#fff;border-radius:14px;padding:12px}
@@ -47,7 +55,7 @@ li{margin-bottom:6px;font-size:16px;line-height:1.35}
 </head>
 <body>
 <div id="app">
-<div id="boardwrap"><svg id="board" viewBox="0 0 1000 900" role="img" aria-label="Game board"></svg></div>
+<div id="boardwrap"><svg id="board" viewBox="0 0 1000 900" role="img" aria-label="Game board"></svg><div id="stage" aria-live="polite"></div></div>
 <div id="side">
 <div class="card" id="players"></div>
 <div class="card" id="action"></div>
@@ -55,6 +63,7 @@ li{margin-bottom:6px;font-size:16px;line-height:1.35}
 </div>
 </div>
 <div id="overlay"></div>
+<script src="prompts.js"></script>
 <script src="game.js"></script>
 <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>

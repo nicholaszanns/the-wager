@@ -1,5 +1,5 @@
-const C='wager-v1';
-const FILES=['./','index.html','game.js','manifest.webmanifest','icon.png'];
+const C='wager-v2';
+const FILES=['./','index.html','game.js','prompts.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Network first so updates arrive; cache when offline

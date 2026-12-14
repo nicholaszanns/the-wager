@@ -38,16 +38,28 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,history}))}catch(
 const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S){S=d.S;history=d.history||[]}}catch(e){}};
 // Seeded dice: undoing and rolling again gives the same number
 function d6(){S.seed=(S.seed+0x6D2B79F5)|0;let t=Math.imul(S.seed^S.seed>>>15,1|S.seed);t^=t+Math.imul(t^t>>>7,61|t);return 1+(((t^t>>>14)>>>0)%6)}
+function rnd(n){S.seed=(S.seed+0x6D2B79F5)|0;let t=Math.imul(S.seed^S.seed>>>15,1|S.seed);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)%n}
+// Draw prompts without repeats, also across games, until a type runs out
+function draw(type,skip=[]){
+  S.used=S.used||{};let used=S.used[type]||[];
+  const all=PROMPTS[type].map((_,i)=>i);
+  let left=all.filter(i=>!used.includes(i)&&!skip.includes(i));
+  if(!left.length){used=[];left=all.filter(i=>!skip.includes(i))}
+  const i=left[rnd(left.length)];S.used[type]=[...used,i];return i;
+}
+const newPrompt=type=>{S.prompt={type,i:draw(type),answer:false}};
+const threeTopics=()=>{const t=[];while(t.length<3)t.push(draw('R',t));S.topics=t};
 const cur=()=>S.players[S.turn];
 const nextP=()=>S.players[(S.turn+1)%S.players.length];
 
 function start(names){
-  S={seed:(Math.random()*2**31)|0,turn:0,phase:'begin',msg:'',players:[]};
+  const used=(S&&S.used)||{};
+  S={used,seed:(Math.random()*2**31)|0,turn:0,phase:'begin',msg:'',players:[]};
   S.players=names.map((n,i)=>({name:n,i,pos:1,tok:5,pocket:d6(),gate:null}));
   history=[];begin();
 }
-function begin(){S.phase=cur().tok<=0?'free':'begin';S.roll=null;S.die=null;S.adj=0;S.gateMode=null;S.bets={};S.stake=1;}
-function endTurn(msg){S.msg=msg;S.phase='end';}
+function begin(){S.prompt=null;S.topics=null;S.phase=cur().tok<=0?'free':'begin';if(S.phase==='free')newPrompt(['R','P','S'][rnd(3)]);S.roll=null;S.die=null;S.adj=0;S.gateMode=null;S.bets={};S.stake=1;}
+function endTurn(msg){S.prompt=null;S.msg=msg;S.phase='end';}
 const gateAt=n=>S.players.find(p=>p.gate===n);
 const gateOK=n=>KIND[n]&&'ERPS'.includes(KIND[n])&&n<=93&&!gateAt(n)&&!S.players.some(p=>p.pos===n);
 const moveValue=()=>S.die===null?null:(S.die==='new'?S.roll:cur().pocket)+S.adj;
@@ -74,8 +86,8 @@ function square(){
 function climb(){const p=cur();p.pos=LADDERS[p.pos][0];endTurn(p.name+' climbs to '+p.pos+'.')}
 
 const ACT={
-  freeDone(){cur().tok+=2;S.phase='begin'},
-  freeSkip(){S.phase='begin'},
+  freeDone(){cur().tok+=2;S.prompt=null;S.phase='begin'},
+  freeSkip(){S.prompt=null;S.phase='begin'},
   gate(){S.gateMode=S.gateMode?null:'buy'},
   place(n){const p=cur();if(!S.gateMode||!gateOK(n))return false;
     if(S.gateMode==='buy'){p.tok-=2;p.gate=n;S.gateMode=null}
@@ -90,7 +102,12 @@ const ACT={
     p.pos=to;land()},
   gatePay(){const p=cur(),g=gateAt(p.pos);p.tok-=3;g.tok+=3;g.gate=null;square()},
   gateBack(){const p=cur(),g=gateAt(p.pos);g.gate=null;p.pos=Math.max(1,p.pos-6);endTurn(p.name+' goes back to '+p.pos+'.')},
-  ladderPay(){const p=cur(),[to,c]=LADDERS[p.pos];p.tok-=c;if(to-p.pos>15){S.phase='challenge'}else climb()},
+  ladderPay(){const p=cur(),[to,c]=LADDERS[p.pos];p.tok-=c;if(to-p.pos>15){S.phase='challenge';S.prompt=null;threeTopics()}else climb()},
+  topic(i){S.prompt={type:'R',i:+i};S.topics=null},
+  ownTopic(){S.prompt={type:'R',own:true};S.topics=null},
+  moreTopics(){threeTopics()},
+  skip(){newPrompt(S.prompt.type)},
+  answer(){S.prompt.answer=true},
   ladderStay(){endTurn(cur().name+' stays.')},
   chalPass(){climb()},
   chalFail(){S.phase='chooser'},
@@ -103,7 +120,7 @@ const ACT={
   pass(){endTurn('Skipped.')},
   stake(v){S.stake=+v},
   bet(v){const[i,side]=v.split(':');if(S.bets[i]===side)delete S.bets[i];else S.bets[i]=side},
-  reveal(){S.phase='task'},
+  reveal(){S.phase='task';newPrompt(KIND[cur().pos])},
   result(v){const p=cur(),ok=v==='win';p.tok=Math.max(0,p.tok+(ok?S.stake:-S.stake));
     for(const[i,side]of Object.entries(S.bets)){const q=S.players[i];q.tok=Math.max(0,q.tok+((side==='yes')===ok?1:-1))}
     endTurn(p.name+(ok?' succeeded.':' did not make it.')+(Object.keys(S.bets).length?' Side bets are settled.':''))},
@@ -117,7 +134,7 @@ function panel(){
   const rivals=S.players.filter(q=>q!==p);
   let h='';
   switch(S.phase){
-  case 'free':h=`<h2>${name} has no tokens</h2><p>Do a free task set by ${nx} to earn 2 tokens.</p>${btn('Done: +2 tokens','freeDone',undefined,'main')}${btn('Failed or skip','freeSkip')}`;break;
+  case 'free':h=`<h2>${name} has no tokens</h2><p>Do the task on the card to earn 2 tokens.</p>${btn('Done: +2 tokens','freeDone',undefined,'main')}${btn('Failed or skip','freeSkip')}`;break;
   case 'begin':h=`<h2>${name}'s turn</h2><p>On square ${p.pos}. Pocket die: <b>${p.pocket}</b></p>${btn('Roll the die','roll',undefined,'main die',false,!S.gateMode)}`+
     btn(S.gateMode?'Cancel gate':(p.gate?'Your gate is on '+p.gate:'Place a gate (2 tokens)'),'gate',undefined,S.gateMode?'sel':'',!!p.gate||p.tok<2)+
     (S.gateMode?'<p>Tap a highlighted task square on the board.</p>':'');break;
@@ -127,8 +144,8 @@ function panel(){
     <p>Move ${moveValue()} to square <b>${target()}</b>. Pocket die afterwards: ${S.die==='new'?p.pocket:S.roll}.</p>${btn('Move','move',undefined,'main',false,true)}`;break}
   case 'gatehit':{const g=gateAt(p.pos);h=`<h2>${esc(g.name)}'s gate!</h2>${btn('Pay 3 tokens','gatePay',undefined,'main',p.tok<3)}${btn('Go back 6','gateBack')}`;break}
   case 'ladder':{const[to,c]=LADDERS[p.pos],big=to-p.pos>15;h=`<h2>${big?'Big ladder':'Ladder'} to ${to}</h2><p>Toll: ${c} token${c>1?'s':''}.${big?' Then you must pass the challenge.':''}</p>${btn('Pay the toll','ladderPay',undefined,'main',p.tok<c)}${btn('Stay here','ladderStay')}`;break}
-  case 'challenge':h=`<h2>Ladder challenge</h2><p>${nx} picks a topic. ${name} names five in 20 seconds.</p>${timer(20)}<div class="row">${btn('Named five','chalPass',undefined,'main')}${btn('Failed','chalFail')}</div>`;break;
-  case 'chooser':h=`<h2>${nx}, your turn</h2><p>Name five on your own topic in 20 seconds. If you can't, ${name} climbs.</p>${timer(20)}<div class="row">${btn(nx+' did it','chooserPass')}${btn(nx+' failed','chooserFail')}</div>`;break;
+  case 'challenge':h=S.topics?`<h2>Ladder challenge</h2><p>${nx}, pick a topic for ${name}.</p>${S.topics.map(i=>btn(esc(PROMPTS.R[i]),'topic',i)).join('')}${btn('Three others','moreTopics')}${btn('Our own topic','ownTopic')}`:`<h2>Ladder challenge</h2><p>${name} names five in 20 seconds.</p>${timer(20)}<div class="row">${btn('Named five','chalPass',undefined,'main')}${btn('Failed','chalFail')}</div>`;break;
+  case 'chooser':h=`<h2>${nx}, your turn</h2><p>Name five on the same topic in 20 seconds. If you can't, ${name} climbs.</p>${timer(20)}<div class="row">${btn(nx+' did it','chooserPass')}${btn(nx+' failed','chooserFail')}</div>`;break;
   case 'snake':{const[to,c]=SNAKES[p.pos];h=`<h2>Snake to ${to}</h2><p>Bribe: ${c} token${c>1?'s':''}.</p>${btn('Pay the bribe','snakePay',undefined,'main',p.tok<c)}${btn('Slide down','snakeSlide')}`;break}
   case 'swap':h=`<h2>Swap pocket dice</h2><p>Yours is ${p.pocket}.</p>${rivals.map(q=>btn(`${esc(q.name)} (has ${q.pocket})`,'swap',q.i)).join('')}${btn('Keep mine','pass')}`;break;
   case 'steal':h=`<h2>Steal a token</h2>${rivals.map(q=>btn(`${esc(q.name)} (${q.tok})`,'steal',q.i,'',q.tok<1)).join('')}${btn('No thanks','pass')}`;break;
@@ -137,12 +154,23 @@ function panel(){
     <p>${max?name+', how much do you stake?':name+' has no tokens, so plays for pride.'}</p>${max?`<div class="row">${[1,2,3].map(v=>btn(v,'stake',v,S.stake===v?'sel':'',v>max)).join('')}</div>`:''}
     <p>Side bets (1 token): will ${name} succeed?</p>${rivals.map(q=>`<div class="row" style="align-items:center"><span style="flex:1.3">${esc(q.name)}</span>${btn('Yes','bet',q.i+':yes',S.bets[q.i]==='yes'?'sel':'',q.tok<1)}${btn('No','bet',q.i+':no',S.bets[q.i]==='no'?'sel':'',q.tok<1)}</div>`).join('')}
     ${btn('Start the task','reveal',undefined,'main',false,true)}`;break}
-  case 'task':{const t=TASK[KIND[p.pos]];h=`<h2>${t[0]}</h2><p>${nx} sets the prompt. ${name} ${t[1]}</p>${t[2]?timer(t[2]):''}<div class="row">${btn('Success','result','win','main')}${btn('Fail','result','fail')}</div>`;break}
+  case 'task':{const t=TASK[KIND[p.pos]];h=`<h2>${t[0]}</h2><p>${name} ${t[1]}${KIND[p.pos]==='S'?' '+nx+' asks it.':''}</p>${t[2]?timer(t[2]):''}<div class="row">${btn('Success','result','win','main')}${btn('Fail','result','fail')}</div>`;break}
   case 'end':h=`<h2>${esc(S.msg)}</h2>${btn('Next: '+nx,'next',undefined,'main',false,true)}`;break;
   case 'win':h=`<h2>${name} wins! 🎉</h2>${btn('New game','newgame',undefined,'main',false,true)}`;break;
   }
   $('action').innerHTML=h;
   $('players').innerHTML=S.players.map(q=>`<div class="pl ${q===p?'on':''}">${badge(q.i)}<b>${esc(q.name)}</b><span>sq ${q.pos}</span><span class="stat">${coin()}${q.tok}</span><span class="stat">${face(q.pocket,22)}${q.pocket}</span></div>`).join('');
+}
+// The prompt card covers the board; shown twice so both sides of the table can read it
+const HEAD={E:'Estimate',R:'Name five',P:'Persuade us (45 seconds)',S:'Tell a true story about'};
+function stage(){
+  const q=S&&S.prompt;
+  if(!q||!['task','challenge','chooser','free'].includes(S.phase)){$('stage').innerHTML='';return}
+  const item=q.own?'':PROMPTS[q.type][q.i];
+  const text=q.own?esc(nextP().name)+' names the topic':esc(q.type==='E'?item[0]:item);
+  const side=c=>`<div class="side ${c}"><small>${HEAD[q.type]}</small><div>${text}</div>${q.answer?`<strong>${esc(item[1])}</strong>`:''}</div>`;
+  const tools=(S.phase==='task'||S.phase==='free'?btn('Skip this prompt','skip'):'')+(q.type==='E'&&!q.answer?btn('Reveal answer','answer'):'');
+  $('stage').innerHTML=side('far')+(tools?`<div class="mid">${tools}</div>`:'<div class="mid"></div>')+side('');
 }
 function timer(s){return `<div class="timer" id="clock">${timeLeft===null?s:timeLeft}</div>${btn(tick?'Stop timer':'Start timer','timer',s)}`}
 function stopTimer(){clearInterval(tick);tick=null;timeLeft=null}
@@ -182,7 +210,7 @@ function board(){
   }
   $('board').innerHTML=h;
 }
-function render(keep){if(!S||!S.gateMode)kbSq=null;board();if(S){panel()}else{$('players').innerHTML='';$('action').innerHTML=''}focusNext(keep)}
+function render(keep){if(!S||!S.gateMode)kbSq=null;board();stage();if(S){panel()}else{$('players').innerHTML='';$('action').innerHTML=''}focusNext(keep)}
 // Keep the highlight where it was (keep), otherwise move it to the default button
 function focusNext(keep){if($('overlay').innerHTML)return;
   const el=(keep&&document.querySelector(keep))||document.querySelector('#action [data-default]');
@@ -204,7 +232,7 @@ function rules(){
   <li><b>Move</b> by the new roll or your pocket die. The unused one becomes your pocket die. Pay 1 token to move one more or less.</li>
   <li><b>Ladder:</b> pay the toll or stay. <b>Snake:</b> pay the bribe or slide.</li>
   <li><b>Orange ladder:</b> pay, then name five in 20 seconds on the next player's topic. If you fail and they can name five, you stay; if they can't, you climb.</li>
-  <li><b>Task:</b> stake 1–3 tokens and win or lose them. Others may bet 1 token.</li>
+  <li><b>Task:</b> stake 1–3 tokens and win or lose them. Others may bet 1 token. Then the prompt appears.</li>
   <li><b>Rival's gate:</b> pay the owner 3 tokens or go back 6.</li>
   <li><b>Purple squares:</b> swap pocket dice, place a free gate, or steal a token.</li>
   <li><b>Blue:</b> collect 2 tokens. <b>Blank:</b> nothing.</li></ul>${btn('Close','close',undefined,'main')}</div></div>`,'#overlay [data-a=close]');
@@ -227,7 +255,7 @@ document.addEventListener('click',e=>{
     return render('#action [data-a=timer]')}
   if(a==='undo'){if(history.length){stopTimer();S=JSON.parse(history.pop());save();render()}return}
   const snap=JSON.stringify(S);
-  if(!['die','adj','stake','bet','gate'].includes(a)){history.push(snap);if(history.length>60)history.shift();stopTimer()}
+  if(!['die','adj','stake','bet','gate','skip','answer','topic','ownTopic','moreTopics'].includes(a)){history.push(snap);if(history.length>60)history.shift();stopTimer()}
   ACT[a](v);save();render(a==='bet'?`#action [data-a=bet][data-v="${v}"]`:null);
 });
 // Keyboard: Enter presses the highlighted button, arrows move the highlight
@@ -255,7 +283,7 @@ document.addEventListener('keydown',e=>{
   const gate=!open&&S&&S.gateMode;
   if(k.startsWith('Arrow')){e.preventDefault();
     if(gate){if(el)el.blur();moveSquare(k);board();return}
-    const list=[...document.querySelectorAll((open?'#overlay':'#action')+' button:not([disabled]),'+(open?'#overlay input':'#action input'))];
+    const list=[...document.querySelectorAll(open?'#overlay button:not([disabled]),#overlay input':'#action button:not([disabled]),#stage button')];
     if(!list.length)return;
     const i=list.indexOf(el),d=(k==='ArrowLeft'||k==='ArrowUp')?-1:1;
     list[i<0?(d>0?0:list.length-1):(i+d+list.length)%list.length].focus();return}
