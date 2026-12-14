@@ -26,7 +26,7 @@ const SHAPES=['M-20 0a20 20 0 1 0 40 0a20 20 0 1 0-40 0','M-18-18H18V18H-18Z','M
 function piece(i,x,y,k,on){const dy=i===2?13:i===4?8:7;
   return `<g transform="translate(${x} ${y}) scale(${k})">${on?`<path class="pulse" d="${SHAPES[i]}" fill="none" stroke="#fbbf24" stroke-width="17" stroke-linejoin="round"/>`:''}<path d="${SHAPES[i]}" fill="${COLORS[i]}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><text y="${dy}" font-size="20" font-weight="800" fill="#fff" text-anchor="middle">${i+1}</text></g>`}
 const badge=i=>`<svg class="ic" width="30" height="30" viewBox="-27 -27 54 54" aria-hidden="true">${piece(i,0,0,1)}</svg>`;
-const coin=i=>`<svg class="ic" width="20" height="20" viewBox="0 0 20 20" role="img" aria-label="tokens"><circle cx="10" cy="10" r="9" fill="${COLORS[i]}" stroke="#fff" stroke-width="1.5"/><circle cx="10" cy="10" r="5" fill="none" stroke="#fff" stroke-width="1.5"/></svg>`;
+const coin=()=>`<svg class="ic" width="22" height="22" viewBox="0 0 22 22" role="img" aria-label="tokens"><circle cx="11" cy="11" r="10" fill="#f6b81a" stroke="#8a5a00" stroke-width="1.5"/><circle cx="11" cy="11" r="6" fill="#ffd95a" stroke="#8a5a00" stroke-width="1.2"/><path d="M11 7.5v7" stroke="#8a5a00" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const face=(v,px)=>`<svg class="ic" width="${px}" height="${px}" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="6" fill="#fff" stroke="#17212b" stroke-width="2"/>${PIPS[v].map(n=>`<circle cx="${8+(n%3)*7}" cy="${8+Math.floor(n/3)*7}" r="2.8" fill="#17212b"/>`).join('')}</svg>`;
 
@@ -142,7 +142,7 @@ function panel(){
   case 'win':h=`<h2>${name} wins! 🎉</h2>${btn('New game','newgame',undefined,'main',false,true)}`;break;
   }
   $('action').innerHTML=h;
-  $('players').innerHTML=S.players.map(q=>`<div class="pl ${q===p?'on':''}">${badge(q.i)}<b>${esc(q.name)}</b><span>sq ${q.pos}</span><span class="stat">${coin(q.i)}${q.tok}</span><span class="stat">${face(q.pocket,22)}${q.pocket}</span></div>`).join('');
+  $('players').innerHTML=S.players.map(q=>`<div class="pl ${q===p?'on':''}">${badge(q.i)}<b>${esc(q.name)}</b><span>sq ${q.pos}</span><span class="stat">${coin()}${q.tok}</span><span class="stat">${face(q.pocket,22)}${q.pocket}</span></div>`).join('');
 }
 function timer(s){return `<div class="timer" id="clock">${timeLeft===null?s:timeLeft}</div>${btn(tick?'Stop timer':'Start timer','timer',s)}`}
 function stopTimer(){clearInterval(tick);tick=null;timeLeft=null}
