@@ -225,19 +225,76 @@ function setup(){
   ${btn('Start game','startgame',undefined,'main')}${S?btn('Back to current game','close'):''}</div></div>`,'#overlay input');
 }
 function rules(){
-  openOverlay(`<div class="over"><div><h2>Rules</h2><ul>
-  <li><b>Goal:</b> be first to reach 100 or beyond. Tokens don't score.</li>
-  <li>Everyone starts with 5 tokens and a pocket die.</li>
-  <li><b>Gate:</b> before rolling, pay 2 tokens to place one on an unoccupied task square (2–93).</li>
-  <li><b>Move</b> by the new roll or your pocket die. The unused one becomes your pocket die. Pay 1 token to move one more or less.</li>
-  <li><b>Ladder:</b> pay the toll or stay. <b>Snake:</b> pay the bribe or slide.</li>
-  <li><b>Orange ladder:</b> pay, then name five in 20 seconds on the next player's topic. If you fail and they can name five, you stay; if they can't, you climb.</li>
-  <li><b>Task:</b> stake 1–3 tokens and win or lose them. Others may bet 1 token. Then the prompt appears.</li>
-  <li><b>Rival's gate:</b> pay the owner 3 tokens or go back 6.</li>
-  <li><b>Purple squares:</b> swap pocket dice, place a free gate, or steal a token.</li>
-  <li><b>Blue:</b> collect 2 tokens. <b>Blank:</b> nothing.</li></ul>${btn('Close','close',undefined,'main')}</div></div>`,'#overlay [data-a=close]');
-}
+  openOverlay(`<div class="over"><div class="rules" style="padding-top:0">
+<style>.rules h3{margin:10px 0 0;font-size:19px}.rules p,.rules td,.rules th{font-size:16px;line-height:1.4}.rules ul,.rules ol{margin:0;padding-left:22px}.rules table{border-collapse:collapse;width:100%}.rules td,.rules th{border:1px solid #c5ccd3;padding:6px 8px;text-align:left;vertical-align:top}.rules>*{flex:none}</style>
+<div style="position:sticky;top:0;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;border-bottom:2px solid #17212b"><h2>Rules</h2>${btn('Close','close',undefined,'main')}</div>
 
+<h3>Goal</h3>
+<p>Be the first to reach square 100 or beyond. You don't need an exact number. Tokens don't count towards winning, and there is no time limit.</p>
+
+<h3>Setup</h3>
+<ul><li>2–6 players (the game is designed for 4–6). Turns follow the order of the names.</li>
+<li>Everyone starts on square 1 with <b>5 tokens</b> and a <b>pocket die</b>: a random number from 1 to 6 that everyone can see.</li></ul>
+
+<h3>Your turn, step by step</h3>
+<ol><li><b>No tokens?</b> First do the free task shown. Succeed to get 2 tokens; if you fail or skip, you get none. Then carry on with your turn.</li>
+<li><b>Gate (optional):</b> pay 2 tokens to place one (see Gates).</li>
+<li><b>Roll</b> the die.</li>
+<li><b>Choose your number:</b> the new roll or your pocket die. If you use the pocket die, the new roll is saved as your pocket die. If you use the new roll, your pocket die stays the same.</li>
+<li><b>Adjust (optional):</b> pay 1 token to move one more or one less, once per turn. You must move at least 1.</li>
+<li><b>Move</b>, then do what the square says.</li></ol>
+
+<h3>Squares</h3>
+<table><tr><th>Square</th><th>What happens</th></tr>
+<tr><td>Task (yellow)</td><td>Estimate, Rapid list, Persuade or Story (see Tasks).</td></tr>
+<tr><td>Swap (purple)</td><td>Exchange pocket dice with a rival, or keep yours.</td></tr>
+<tr><td>Free gate (purple)</td><td>Place your gate for free, or move the one you already have. You may skip.</td></tr>
+<tr><td>Steal (purple)</td><td>Take 1 token from a rival who has one, or decline.</td></tr>
+<tr><td>Bank bonus (blue)</td><td>Collect 2 tokens.</td></tr>
+<tr><td>Ladder (green)</td><td>Pay the toll to climb, or stay.</td></tr>
+<tr><td>Big ladder (orange)</td><td>Climbs more than 15. Pay the toll, then take the challenge.</td></tr>
+<tr><td>Snake (red)</td><td>Pay the bribe to stay, or slide down.</td></tr>
+<tr><td>Blank (white)</td><td>Nothing happens. Ladders and snakes all end on blank squares.</td></tr></table>
+
+<h3>Ladders and snakes</h3>
+<ul><li>The label shows where it leads and the price: <b>▲44 · 3</b> means up to 44 for 3 tokens.</li>
+<li>The price is 1 or 3 tokens. It goes to the bank.</li>
+<li>If you can't afford a toll, you stay. If you can't afford a bribe, you slide.</li></ul>
+
+<h3>Big ladder challenge</h3>
+<ol><li>Pay the toll.</li>
+<li>The next player picks one of three topics, asks for three others, or sets their own.</li>
+<li>Name five in 20 seconds. Succeed and you climb.</li>
+<li>If you fail, the player who chose must name five on the same topic. If they can, you stay and lose the toll. If they can't, you climb anyway.</li></ol>
+
+<h3>Tasks</h3>
+<ol><li><b>Stake</b> 1–3 tokens (no more than you have). With none, you play without a stake.</li>
+<li><b>Side bets:</b> each rival with a token may bet 1 on "Yes" (you succeed) or "No" (you fail). Betting is optional.</li>
+<li><b>Start the task</b> to see the prompt. Anyone can tap "Skip this prompt" for a new one, so agree when that's fair.</li>
+<li><b>Result:</b> success wins you your stake from the bank; failure loses it. Correct bets win 1 token; wrong bets lose 1.</li></ol>
+<table><tr><th>Task</th><th>What to do</th><th>Time</th></tr>
+<tr><td>Estimate</td><td>Guess a figure. Agree how close counts before tapping "Reveal answer".</td><td>No limit</td></tr>
+<tr><td>Rapid list</td><td>Name five things on the topic.</td><td>20 s</td></tr>
+<tr><td>Persuade</td><td>Argue the card's case or sell the object. The group decides if you convinced them.</td><td>45 s</td></tr>
+<tr><td>Story</td><td>Tell a true story, then answer a follow-up question from the next player.</td><td>60 s</td></tr></table>
+<p>The timer doesn't start by itself and doesn't decide the result: tap Success or Fail. ◆ marks a more serious prompt.</p>
+
+<h3>Gates (your traps)</h3>
+<ul><li>Place it before rolling, on a task square from 2 to 93 with no player or gate on it.</li>
+<li>Each player can have only one gate on the board. It stays until a rival lands on it.</li>
+<li>Passing over a gate, or landing on your own, does nothing.</li>
+<li>Landing on a rival's gate: <b>pay the owner 3 tokens</b> and then play the square as usual, or <b>go back 6</b> and end your turn (that square does nothing). With fewer than 3 tokens you must go back. The gate is then removed.</li></ul>
+
+<h3>Good to know</h3>
+<ul><li>Only your die move triggers a square. Arriving by ladder, snake or going back does not.</li>
+<li>The group settles any argument about a task. A majority vote works well.</li></ul>
+
+<h3>Controls</h3>
+<ul><li><b>Undo</b> takes back a step. Rolling again after Undo gives the same number.</li>
+<li><b>New game</b> starts over. The current game is otherwise saved on this device.</li>
+<li>Keyboard: <b>Enter</b> presses the highlighted button, <b>arrows</b> move the highlight (or scroll these rules), <b>Esc</b> closes a window or cancels a gate purchase.</li></ul>
+</div></div>`,'#overlay [data-a=close]');
+}
 document.addEventListener('click',e=>{
   const sq=e.target.closest('#board [data-n]');
   if(sq){if(S&&S.gateMode){const snap=JSON.stringify(S);if(ACT.place(+sq.dataset.n)!==false){history.push(snap);save();render()}}return}
@@ -282,6 +339,8 @@ document.addEventListener('keydown',e=>{
     return}
   const gate=!open&&S&&S.gateMode;
   if(k.startsWith('Arrow')){e.preventDefault();
+    const book=document.querySelector('#overlay .rules');
+    if(book){book.scrollBy(0,k==='ArrowDown'?120:k==='ArrowUp'?-120:0);return}
     if(gate){if(el)el.blur();moveSquare(k);board();return}
     const list=[...document.querySelectorAll(open?'#overlay button:not([disabled]),#overlay input':'#action button:not([disabled]),#stage button')];
     if(!list.length)return;
