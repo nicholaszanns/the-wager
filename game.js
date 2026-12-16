@@ -2,7 +2,11 @@
 const LADDERS={42:[80,3],15:[45,3],3:[44,3],24:[64,3],65:[84,1],25:[36,1],12:[29,1],6:[16,1]};
 const SNAKES={93:[67,3],46:[7,3],81:[41,3],53:[11,3],56:[27,3],89:[73,1],48:[28,1],70:[50,1],74:[55,1],47:[34,1]};
 const COLORS=['#1d4ed8','#be185d','#15803d','#7c3aed','#b45309','#0f172a'];
-const KIND={}; // square number -> type, built exactly as on the printed board
+// Task types: E Estimate, R Rapid list, N Never say it, M Mind meld, L Tongue twister, D Category duel, F Spot the fake
+const TASKS='EMLNRDF';
+const VERSUS='MD'; // played against the next player, who therefore can't bet on these
+const ANSWERED='EF'; // prompts that have an answer to reveal
+const KIND={}; // square number -> type
 (()=>{
   const ends=Object.values(LADDERS).concat(Object.values(SNAKES)).map(v=>v[0]);
   const free=[];for(let n=2;n<100;n++) if(!LADDERS[n]&&!SNAKES[n]&&!ends.includes(n)) free.push(n);
@@ -10,14 +14,22 @@ const KIND={}; // square number -> type, built exactly as on the printed board
   const bonus=spread(free,8),acts=spread(free.filter(n=>!bonus.includes(n)),18);
   bonus.forEach(n=>KIND[n]='B');
   acts.forEach((n,i)=>KIND[n]=['W','G','T'][i%3]);
-  free.filter(n=>!KIND[n]).forEach((n,i)=>KIND[n]=['E','R','P','S'][i%4]);
+  free.filter(n=>!KIND[n]).forEach((n,i)=>KIND[n]=TASKS[i%TASKS.length]);
 })();
-const TASK={E:['Estimate','guesses a figure. Agree how close counts before checking.',0],
-  R:['Rapid list','names five in 20 seconds.',20],
-  P:['Persuade','gives a 45-second sales pitch.',45],
-  S:['Story','tells a true story, then answers a follow-up question.',60]};
-const ICON={E:'M3 18a9 9 0 0 1 18 0M12 18l4-6M3 18h18',R:'M13 2L5 14h6l-1 8 9-13h-6z',P:'M3 10v4h4l9 5V5l-9 5zM19 9a4 4 0 0 1 0 6',
-  S:'M4 4h16v12H10l-5 4v-4H4z',W:'M4 8h15l-4-4M20 16H5l4 4',G:'M5 21V4h12l-3 4 3 4H5',T:'M12 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 15h5l4 3h7M3 20h5',B:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v10M7 12h10'};
+// {n} = the player whose turn it is, {x} = the next player. Last number is the timer in seconds (0 = none).
+const TASK={E:["Estimate","{n} guesses a figure. Agree how close counts before checking.",0],
+  R:["Rapid list","{n} names five in 20 seconds.",20],
+  N:["Never say it","{x} asks {n} questions for 30 seconds. {n} must not say any word on the card. Anyone who hears one calls it. Surviving is a success.",30],
+  M:["Mind meld","{n} and {x} say a word from the category at the same time (3, 2, 1, go). If the words differ, both say a word that links the two. Matching within three tries is a success.",0],
+  L:["Tongue twister","{n} says the twister three times in a row. Anyone can call a slip. A clean run is a success.",20],
+  D:["Category duel","{n} and {x} take turns naming items in the category, {n} first. The first to repeat, freeze for 3 seconds or go off-category loses. Outlasting {x} is a success.",0],
+  F:["Spot the fake","{n} names the invented item out of four. Then tap Reveal answer.",15]};
+const ICON={E:'M3 18a9 9 0 0 1 18 0M12 18l4-6M3 18h18',R:'M13 2L5 14h6l-1 8 9-13h-6z',
+  N:'M4 4h16v12H10l-5 4v-4H4zM3 3l18 18',M:'M3 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0M9 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
+  L:'M12 12c-2-3-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1 6-4s4-4 6-4a4 4 0 0 1 0 8c-2 0-4-1-6-4',
+  D:'M4 4l14 14M20 4L6 18M13 19l6-6M5 13l6 6',F:'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5',
+  W:'M4 8h15l-4-4M20 16H5l4 4',G:'M5 21V4h12l-3 4 3 4H5',T:'M12 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 15h5l4 3h7M3 20h5',B:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v10M7 12h10'};
+const LABEL={E:'ESTIMATE',R:'LIST',N:'NEVER SAY',M:'MIND MELD',L:'TWISTER',D:'DUEL',F:'SPOT FAKE',W:'SWAP',G:'FREE GATE',T:'STEAL'};
 
 // Each player has a colour AND a shape
 const SHAPES=['M-20 0a20 20 0 1 0 40 0a20 20 0 1 0-40 0','M-18-18H18V18H-18Z','M0-23L23 18H-23Z','M0-23L23 0L0 23L-23 0Z',
@@ -30,7 +42,7 @@ const coin=()=>`<svg class="ic" width="22" height="22" viewBox="0 0 22 22" role=
 const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const face=(v,px)=>`<svg class="ic" width="${px}" height="${px}" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="6" fill="#fff" stroke="#17212b" stroke-width="2"/>${PIPS[v].map(n=>`<circle cx="${8+(n%3)*7}" cy="${8+Math.floor(n/3)*7}" r="2.8" fill="#17212b"/>`).join('')}</svg>`;
 
-const KEY='wager-v1';
+const KEY='wager-v2'; // new key: games saved with the old task types are left behind
 let kbSq=null,S=null,history=[],tick=null,timeLeft=null,setupCount=4;
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -58,10 +70,10 @@ function start(names){
   S.players=names.map((n,i)=>({name:n,i,pos:1,tok:5,pocket:d6(),gate:null}));
   history=[];begin();
 }
-function begin(){S.prompt=null;S.topics=null;S.phase=cur().tok<=0?'free':'begin';if(S.phase==='free')newPrompt(['R','P','S'][rnd(3)]);S.roll=null;S.die=null;S.adj=0;S.gateMode=null;S.bets={};S.stake=1;}
+function begin(){S.prompt=null;S.topics=null;S.phase=cur().tok<=0?'free':'begin';if(S.phase==='free')newPrompt(['R','L','F'][rnd(3)]);S.roll=null;S.die=null;S.adj=0;S.gateMode=null;S.bets={};S.stake=1;}
 function endTurn(msg){S.prompt=null;S.msg=msg;S.phase='end';}
 const gateAt=n=>S.players.find(p=>p.gate===n);
-const gateOK=n=>KIND[n]&&'ERPS'.includes(KIND[n])&&n<=93&&!gateAt(n)&&!S.players.some(p=>p.pos===n);
+const gateOK=n=>KIND[n]&&TASKS.includes(KIND[n])&&n<=93&&!gateAt(n)&&!S.players.some(p=>p.pos===n);
 const moveValue=()=>S.die===null?null:(S.die==='new'?S.roll:cur().pocket)+S.adj;
 const target=()=>moveValue()===null?null:Math.min(100,cur().pos+moveValue());
 
@@ -79,7 +91,7 @@ function square(){
   else if(!KIND[n]) endTurn(p.name+' is on a blank square.');
   else if(KIND[n]==='B'){p.tok+=2;endTurn('Bank bonus: '+p.name+' collects 2 tokens.')}
   else if(KIND[n]==='W') S.phase='swap';
-  else if(KIND[n]==='T') S.phase=S.players.some(q=>q!==p&&q.tok>0)?'steal':(endTurn('Nobody has a token to steal.'),'end');
+  else if(KIND[n]==='T') S.phase=S.players.some(q=>q!==p&&q.tok>=2)?'steal':(endTurn('Nobody has 2 or more tokens to steal from.'),'end');
   else if(KIND[n]==='G'){S.phase='freegate';S.gateMode='free'}
   else {S.phase='stake';S.stake=p.tok>0?1:0;S.bets={}}
 }
@@ -116,10 +128,11 @@ const ACT={
   snakePay(){const p=cur();p.tok-=SNAKES[p.pos][1];endTurn(p.name+' pays and stays.')},
   snakeSlide(){const p=cur();p.pos=SNAKES[p.pos][0];endTurn(p.name+' slides to '+p.pos+'.')},
   swap(i){const p=cur(),q=S.players[i];[p.pocket,q.pocket]=[q.pocket,p.pocket];endTurn(p.name+' swapped pocket dice with '+q.name+'.')},
-  steal(i){const p=cur(),q=S.players[i];q.tok--;p.tok++;endTurn(p.name+' took a token from '+q.name+'.')},
+  steal(i){const p=cur(),q=S.players[i],n=Math.floor(q.tok/2); // half, rounded down
+    if(n<1)return false;q.tok-=n;p.tok+=n;endTurn(p.name+' took '+n+' token'+(n>1?'s':'')+' from '+q.name+'.')},
   pass(){endTurn('Skipped.')},
   stake(v){S.stake=+v},
-  bet(v){const[i,side]=v.split(':');if(S.bets[i]===side)delete S.bets[i];else S.bets[i]=side},
+  bet(v){const[i,side]=v.split(':');if(VERSUS.includes(KIND[cur().pos])&&+i===nextP().i)return;if(S.bets[i]===side)delete S.bets[i];else S.bets[i]=side},
   reveal(){S.phase='task';newPrompt(KIND[cur().pos])},
   result(v){const p=cur(),ok=v==='win';p.tok=Math.max(0,p.tok+(ok?S.stake:-S.stake));
     for(const[i,side]of Object.entries(S.bets)){const q=S.players[i];q.tok=Math.max(0,q.tok+((side==='yes')===ok?1:-1))}
@@ -174,13 +187,13 @@ function panel(){
   case 'chooser':h=`<h2>${nx}, your turn</h2><p>Name five on the same topic in 20 seconds. If you can't, ${name} climbs.</p>${timer(20)}<div class="row">${btn(nx+' did it','chooserPass')}${btn(nx+' failed','chooserFail')}</div>`;break;
   case 'snake':{const[to,c]=SNAKES[p.pos];h=`<h2>Snake to ${to}</h2><p>Bribe: ${c} token${c>1?'s':''}.</p>${btn('Pay the bribe','snakePay',undefined,'main',p.tok<c)}${btn('Slide down','snakeSlide')}`;break}
   case 'swap':h=`<h2>Swap pocket dice</h2><p>Yours is ${p.pocket}.</p>${rivals.map(q=>btn(`${esc(q.name)} (has ${q.pocket})`,'swap',q.i)).join('')}${btn('Keep mine','pass')}`;break;
-  case 'steal':h=`<h2>Steal a token</h2>${rivals.map(q=>btn(`${esc(q.name)} (${q.tok})`,'steal',q.i,'',q.tok<1)).join('')}${btn('No thanks','pass')}`;break;
+  case 'steal':h=`<h2>Steal tokens</h2><p>Take half of one rival's tokens, rounded down. A rival needs at least 2.</p>${rivals.map(q=>btn(`${esc(q.name)}: has ${q.tok}, take ${Math.floor(q.tok/2)}`,'steal',q.i,'',q.tok<2)).join('')}${btn('No thanks','pass')}`;break;
   case 'freegate':h=`<h2>Free gate</h2><p>Tap a highlighted task square to ${p.gate?'move':'place'} your gate.</p>${btn('Skip','skipGate')}`;break;
-  case 'stake':{const t=TASK[KIND[p.pos]],max=Math.min(3,p.tok);h=`<h2>${t[0]}</h2>
+  case 'stake':{const t=TASK[KIND[p.pos]],max=Math.min(3,p.tok),vs=VERSUS.includes(KIND[p.pos]);h=`<h2>${t[0]}</h2>
     <p>${max?name+', how much do you stake?':name+' has no tokens, so plays for pride.'}</p>${max?`<div class="row">${[1,2,3].map(v=>btn(v,'stake',v,S.stake===v?'sel':'',v>max)).join('')}</div>`:''}
-    <p>Side bets (1 token): will ${name} succeed?</p>${rivals.map(q=>`<div class="row" style="align-items:center"><span style="flex:1.3">${esc(q.name)}</span>${btn('Yes','bet',q.i+':yes',S.bets[q.i]==='yes'?'sel':'',q.tok<1)}${btn('No','bet',q.i+':no',S.bets[q.i]==='no'?'sel':'',q.tok<1)}</div>`).join('')}
+    <p>Side bets (1 token): will ${name} succeed?${vs?` ${nx} plays against ${name}, so ${nx} can't bet.`:''}</p>${rivals.map(q=>`<div class="row" style="align-items:center"><span style="flex:1.3">${esc(q.name)}</span>${btn('Yes','bet',q.i+':yes',S.bets[q.i]==='yes'?'sel':'',q.tok<1||(vs&&q===nextP()))}${btn('No','bet',q.i+':no',S.bets[q.i]==='no'?'sel':'',q.tok<1||(vs&&q===nextP()))}</div>`).join('')}
     ${btn('Start the task','reveal',undefined,'main',false,true)}`;break}
-  case 'task':{const t=TASK[KIND[p.pos]];h=`<h2>${t[0]}</h2><p>${name} ${t[1]}${KIND[p.pos]==='S'?' '+nx+' asks it.':''}</p>${t[2]?timer(t[2]):''}<div class="row">${btn('Success','result','win','main')}${btn('Fail','result','fail')}</div>`;break}
+  case 'task':{const t=TASK[KIND[p.pos]];h=`<h2>${t[0]}</h2><p>${t[1].replace(/\{n\}/g,()=>name).replace(/\{x\}/g,()=>nx)}</p>${t[2]?timer(t[2]):''}<div class="row">${btn('Success','result','win','main')}${btn('Fail','result','fail')}</div>`;break}
   case 'end':h=`<h2>${esc(S.msg)}</h2>${btn('Next: '+nx,'next',undefined,'main',false,true)}`;break;
   case 'win':h=`<h2>${name} wins! 🎉</h2>${btn('New game','newgame',undefined,'main',false,true)}`;break;
   }
@@ -188,14 +201,22 @@ function panel(){
   $('players').innerHTML=S.players.map(q=>`<div class="pl ${q===p?'on':''}">${badge(q.i)}<b>${esc(q.name)}</b><span>sq ${q.pos}</span><span class="stat">${coin()}${q.tok}</span><span class="stat">${face(q.pocket,22)}${q.pocket}</span></div>`).join('');
 }
 // The prompt card covers the board; shown twice so both sides of the table can read it
-const HEAD={E:'Estimate',R:'Name five',P:'Persuade us (45 seconds)',S:'Tell a true story about'};
+const HEAD={E:'Estimate',R:'Name five',N:'Never say…',M:'Mind meld with {x}: say it together',L:'Tongue twister: three times, no slips',D:'Category duel: {n} vs {x}',F:'Spot the fake: which one is invented?'};
 function stage(){
   const q=S&&S.prompt;
   if(!q||!['task','challenge','chooser','free'].includes(S.phase)){$('stage').innerHTML='';return}
   const item=q.own?'':PROMPTS[q.type][q.i];
-  const text=q.own?esc(nextP().name)+' names the topic':esc(q.type==='E'?item[0]:item);
-  const side=c=>`<div class="side ${c}"><small>${HEAD[q.type]}</small><div>${text}</div>${q.answer?`<strong>${esc(item[1])}</strong>`:''}</div>`;
-  const tools=(S.phase==='task'||S.phase==='free'?btn('Skip this prompt','skip'):'')+(q.type==='E'&&!q.answer?btn('Reveal answer','answer'):'');
+  const head=HEAD[q.type].replace(/\{n\}/g,()=>esc(cur().name)).replace(/\{x\}/g,()=>esc(nextP().name));
+  let body,ans='';
+  if(q.type==='F'){ // four numbered items, one is invented
+    body=`<div class="cat">${esc(item[2])}</div><ol class="opts">${item[0].map((t,k)=>`<li><b>${k+1}</b>${esc(t)}</li>`).join('')}</ol>`;
+    if(q.answer)ans=item[1]+' · '+esc(item[0][item[1]-1]);
+  }else{
+    body=`<div>${q.own?esc(nextP().name)+' names the topic':esc(q.type==='E'?item[0]:item)}</div>`;
+    if(q.answer&&q.type==='E')ans=esc(item[1]);
+  }
+  const side=c=>`<div class="side ${c}"><small>${head}</small>${body}${ans?`<strong>${ans}</strong>`:''}</div>`;
+  const tools=(S.phase==='task'||S.phase==='free'?btn('Skip this prompt','skip'):'')+(ANSWERED.includes(q.type)&&!q.answer?btn('Reveal answer','answer'):'');
   $('stage').innerHTML=side('far')+(tools?`<div class="mid">${tools}</div>`:'<div class="mid"></div>')+side('');
 }
 function timer(s){return `<div class="timer" id="clock">${timeLeft===null?s:timeLeft}</div>${btn(tick?'Stop timer':'Start timer','timer',s)}`}
@@ -207,11 +228,11 @@ function board(){
   const hi=S&&S.phase==='choose'?target():null;
   for(let n=1;n<=100;n++){
     const[x,y]=center(n),k=KIND[n];let bg='#fff',label='';
-    if(k) bg='ERPS'.includes(k)?'#fdf0c8':k==='B'?'#dcecff':'#eadcf8';
+    if(k) bg=TASKS.includes(k)?'#fdf0c8':k==='B'?'#dcecff':'#eadcf8';
     if(n===1||n===100) bg='#d9dee4';
     if(LADDERS[n]){bg=LADDERS[n][0]-n>15?'#ffbf80':'#cdeae5';label='▲'+LADDERS[n][0]+' · '+LADDERS[n][1]}
     if(SNAKES[n]){bg='#f8d7d7';label='▼'+SNAKES[n][0]+' · '+SNAKES[n][1]}
-    if(k==='W')label='SWAP';if(k==='G')label='FREE GATE';if(k==='T')label='STEAL';
+    if(k)label=LABEL[k]||'';
     if(n===1)label='START';if(n===100)label='FINISH';
     h+=`<g data-n="${n}"><rect x="${x-50}" y="${y-45}" width="100" height="90" fill="${bg}" stroke="#7b8794"/><text x="${x-44}" y="${y-24}" font-size="20" font-weight="700">${n}</text>`+
       (k?`<path transform="translate(${x-19} ${y-22}) scale(1.6)" d="${ICON[k]}" fill="none" stroke="#17212b" stroke-width="1.8"/>`:'')+
@@ -272,10 +293,10 @@ function rules(){
 
 <h3>Squares</h3>
 <table><tr><th>Square</th><th>What happens</th></tr>
-<tr><td>Task (yellow)</td><td>Estimate, Rapid list, Persuade or Story (see Tasks).</td></tr>
+<tr><td>Task (yellow)</td><td>One of seven tasks, named on the square (see Tasks).</td></tr>
 <tr><td>Swap (purple)</td><td>Exchange pocket dice with a rival, or keep yours.</td></tr>
 <tr><td>Free gate (purple)</td><td>Place your gate for free, or move the one you already have. You may skip.</td></tr>
-<tr><td>Steal (purple)</td><td>Take 1 token from a rival who has one, or decline.</td></tr>
+<tr><td>Steal (purple)</td><td>Take half of one rival's tokens, rounded down: from 7 you take 3. A rival needs at least 2 tokens. Or decline.</td></tr>
 <tr><td>Bank bonus (blue)</td><td>Collect 2 tokens.</td></tr>
 <tr><td>Ladder (green)</td><td>Pay the toll to climb, or stay.</td></tr>
 <tr><td>Big ladder (orange)</td><td>Climbs more than 15. Pay the toll, then take the challenge.</td></tr>
@@ -295,14 +316,17 @@ function rules(){
 
 <h3>Tasks</h3>
 <ol><li><b>Stake</b> 1–3 tokens (no more than you have). With none, you play without a stake.</li>
-<li><b>Side bets:</b> each rival with a token may bet 1 on "Yes" (you succeed) or "No" (you fail). Betting is optional.</li>
+<li><b>Side bets:</b> each rival with a token may bet 1 on "Yes" (you succeed) or "No" (you fail). Betting is optional. In Mind meld and Category duel the next player takes part, so they can't bet on that task.</li>
 <li><b>Start the task</b> to see the prompt. Anyone can tap "Skip this prompt" for a new one, so agree when that's fair.</li>
 <li><b>Result:</b> success wins you your stake from the bank; failure loses it. Correct bets win 1 token; wrong bets lose 1.</li></ol>
 <table><tr><th>Task</th><th>What to do</th><th>Time</th></tr>
 <tr><td>Estimate</td><td>Guess a figure. Agree how close counts before tapping "Reveal answer".</td><td>No limit</td></tr>
 <tr><td>Rapid list</td><td>Name five things on the topic.</td><td>20 s</td></tr>
-<tr><td>Persuade</td><td>Argue the card's case or sell the object. The group decides if you convinced them.</td><td>45 s</td></tr>
-<tr><td>Story</td><td>Tell a true story, then answer a follow-up question from the next player.</td><td>60 s</td></tr></table>
+<tr><td>Never say it</td><td>The next player asks you questions. Answer without saying any word on the card. Anyone who hears one calls it. Surviving is a success.</td><td>30 s</td></tr>
+<tr><td>Mind meld</td><td>You and the next player say a word from the category at the same time (3, 2, 1, go). If the words differ, both say a word that links the two. Matching within three tries is a success.</td><td>No limit</td></tr>
+<tr><td>Tongue twister</td><td>Say the twister three times in a row. Anyone can call a slip. A clean run is a success.</td><td>20 s</td></tr>
+<tr><td>Category duel</td><td>You and the next player take turns naming items in the category, you first. The first to repeat, freeze for 3 seconds or go off-category loses. Outlasting them is a success.</td><td>No limit</td></tr>
+<tr><td>Spot the fake</td><td>Four items, one invented. Name the fake, then tap "Reveal answer".</td><td>15 s</td></tr></table>
 <p>The timer doesn't start by itself and doesn't decide the result: tap Success or Fail. ◆ marks a more serious prompt.</p>
 
 <h3>Gates (your traps)</h3>
