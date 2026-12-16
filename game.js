@@ -165,6 +165,19 @@ function castDie(){
   rollTimer=setTimeout(()=>{rolling=false;rollTimer=null;const c=$('dcap');if(c)c.textContent=name+' rolled '+v;render();hideTimer=setTimeout(hideDice,1200)},1300);
 }
 
+// Pieces slide to their new square. Dice moves step along the path; ladders, snakes and other jumps glide in a line.
+function slide(before,a){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  S.players.forEach((p,i)=>{
+    const from=before[i];if(from===p.pos)return;
+    const g=document.querySelector(`#board [data-p="${i}"]`);if(!g||!g.animate)return;
+    const[fx,fy]=center(p.pos),steps=Math.abs(p.pos-from),walk=steps<=12&&(a==='move'||a==='gateBack'),path=[];
+    if(walk){const d=p.pos>from?1:-1;for(let n=from;n!==p.pos+d;n+=d)path.push(n)}else path.push(from,p.pos);
+    g.animate(path.map(n=>{const[x,y]=center(n);return{transform:`translate(${x-fx}px,${y-fy}px)`}}),
+      {duration:walk?Math.min(1000,160*steps+80):800,easing:walk?'linear':'ease-in-out',fill:'backwards'});
+  });
+}
+
 // def marks the one button Enter presses; real choices never get it
 function btn(label,a,v,cls,off,def){return `<button data-a="${a}"${v!==undefined?` data-v="${v}"`:''} class="${cls||''}"${off?' disabled':''}${def?' data-default':''}>${label}</button>`}
 function panel(){
@@ -252,7 +265,7 @@ function board(){
       4:[.78,[[-21,-18],[21,-18],[-21,20],[21,20]]],5:[.7,[[-31,-17],[0,-17],[31,-17],[-17,20],[17,20]]],6:[.7,[[-31,-17],[0,-17],[31,-17],[-31,20],[0,20],[31,20]]]};
     const drawn=[...S.players].sort((a,b)=>(a===cur())-(b===cur())); // current player on top
     for(const q of drawn){const here=S.players.filter(o=>o.pos===q.pos),[k,at]=spots[here.length],[dx,dy]=at[here.indexOf(q)],[x,y]=center(q.pos);
-      h+=`<g pointer-events="none">${piece(q.i,x+dx,y+dy+3,k,q===cur())}</g>`}
+      h+=`<g pointer-events="none" data-p="${q.i}">${piece(q.i,x+dx,y+dy+3,k,q===cur())}</g>`}
     if(S.gateMode&&kbSq&&gateOK(kbSq)){const[x,y]=center(kbSq);h+=`<rect pointer-events="none" x="${x-46}" y="${y-41}" width="92" height="82" fill="none" stroke="#f59e0b" stroke-width="8"/>`}
   }
   $('board').innerHTML=h;
@@ -365,7 +378,8 @@ document.addEventListener('click',e=>{
   if(!['die','adj','stake','bet','gate','skip','answer','topic','ownTopic','moreTopics'].includes(a)){history.push(snap);if(history.length>60)history.shift();stopTimer()}
   if(a==='roll'){ACT.roll();save();return castDie()}
   if(!rolling)clearDice(); // any other action clears the die from the board
-  ACT[a](v);save();render(a==='bet'?`#action [data-a=bet][data-v="${v}"]`:null);
+  const before=S.players.map(p=>p.pos);
+  ACT[a](v);save();render(a==='bet'?`#action [data-a=bet][data-v="${v}"]`:null);slide(before,a);
 });
 // Keyboard: Enter presses the highlighted button, arrows move the highlight
 if(matchMedia('(pointer:fine)').matches) document.body.classList.add('kb');
