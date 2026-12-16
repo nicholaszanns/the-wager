@@ -270,13 +270,121 @@ function board(){
   }
   $('board').innerHTML=h;
 }
-function render(keep){if(!S||!S.gateMode)kbSq=null;board();stage();if(S){panel()}else{$('players').innerHTML='';$('action').innerHTML=''}focusNext(keep)}
+function render(keep){repair();if(!S||!S.gateMode)kbSq=null;board();stage();if(S){panel()}else{$('players').innerHTML='';$('action').innerHTML=''}focusNext(keep)}
 // Keep the highlight where it was (keep), otherwise move it to the default button
 function focusNext(keep){if($('overlay').innerHTML)return;
   const el=(keep&&document.querySelector(keep))||document.querySelector('#action [data-default]');
   if(el)el.focus({preventScroll:true});else if(document.activeElement)document.activeElement.blur()}
 const openOverlay=(html,sel)=>{$('overlay').innerHTML=html;$('app').inert=true;const el=document.querySelector(sel);if(el)el.focus()};
-const closeOverlay=()=>{$('overlay').innerHTML='';$('app').inert=false};
+const closeOverlay=()=>{$('overlay').innerHTML='';$('app').inert=false;editing=null;if(deckDirty){deckDirty=false;refreshGame()}};
+
+// ---------- Prompt decks: edit and switch the prompts, saved on this device ----------
+const DKEY='wager-decks-v1',TYPES=['E','R','N','M','L','D','F'],STD=JSON.parse(JSON.stringify(PROMPTS));
+const HINT={E:'A question, then its answer.',R:'A topic for "Name five".',N:'The words the player must not say, e.g. yes · no.',M:'A category both players say a word from.',L:'A tongue twister.',D:'A category the two players take turns naming.',F:'A category, four items, and which one is invented.'};
+let decks={active:'std',list:[]},editing=null,editTab='E',deckDirty=false;
+const newId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const deckById=id=>decks.list.find(d=>d.id===id);
+const saveDecks=()=>{try{localStorage.setItem(DKEY,JSON.stringify(decks))}catch(e){}};
+// Keep only complete prompts of the right shape
+function clean(t,list){const s=x=>String(x==null?'':x).trim();
+  return (Array.isArray(list)?list:[]).map(r=>{
+    if(t==='E'){const q=s(r&&r[0]),a=s(r&&r[1]);return q&&a?[q,a]:null}
+    if(t==='F'){const it=Array.isArray(r&&r[0])?r[0].map(s):[],k=+(r&&r[1]);return it.length===4&&it.every(Boolean)&&k>=1&&k<=4?[it,k,s(r[2])]:null}
+    return s(r)||null}).filter(Boolean)}
+const shortTypes=src=>TYPES.filter(t=>clean(t,src[t]).length<5);
+function applyActive(){const d=decks.active==='std'?{prompts:STD}:(deckById(decks.active)||{prompts:STD});
+  for(const t of TYPES){const ok=clean(t,d.prompts[t]);PROMPTS[t]=ok.length>=5?ok:clean(t,STD[t])}}
+function loadDecks(){try{const d=JSON.parse(localStorage.getItem(DKEY));
+    if(d&&Array.isArray(d.list)){decks.list=d.list.filter(x=>x&&x.id&&x.prompts&&typeof x.name==='string');decks.active=d.active}}catch(e){}
+  if(decks.active!=='std'&&!deckById(decks.active))decks.active='std';applyActive()}
+// After the prompts change, make sure the prompt on screen still exists
+function repair(){if(!S)return;const q=S.prompt;
+  if(q&&!q.own&&!(PROMPTS[q.type]&&PROMPTS[q.type][q.i]))newPrompt(PROMPTS[q.type]?q.type:'R');
+  if(S.topics&&S.topics.some(i=>!PROMPTS.R[i]))threeTopics()}
+function refreshGame(){applyActive();if(S){S.used={};repair();render()}}
+
+function deckList(msg){editing=null;
+  const act=decks.active==='std'?STD:(deckById(decks.active)||{prompts:STD}).prompts,short=shortTypes(act);
+  const rows=[{id:'std',name:'Standard (built in)'},...decks.list].map(d=>{const on=decks.active===d.id,std=d.id==='std';
+    return `<div class="deck${on?' on':''}"><b>${esc(d.name)}</b>${btn(on?'In use':'Use','deckuse',d.id,on?'sel':'',on)}${std?'':btn('Edit','deckedit',d.id)}${btn('Copy','deckcopy',d.id)}${std?'':btn('Share','deckexport',d.id)}${std?'':btn('Delete','deckdel',d.id)}</div>`}).join('');
+  openOverlay(`<div class="over"><div class="dk"><div class="sticky"><h2>Prompt decks</h2>${btn('Close','close',undefined,'main')}</div>
+    <p>The deck in use supplies every prompt in the game. To make your own, copy a deck and edit the copy. Decks are saved on this device.</p>
+    ${msg?`<p class="note">${esc(msg)}</p>`:''}${short.length?`<p class="note">The deck in use has fewer than 5 complete prompts for ${short.map(t=>TASK[t][0]).join(', ')}, so the Standard prompts are used for those.</p>`:''}
+    ${rows}${btn('Import a deck','deckimport')}</div></div>`,'#overlay [data-a=close]')}
+function promptRow(t,r,i,n){
+  const del=btn('×','pdel',t+':'+i,'x',n<=5); // a deck keeps at least five of each
+  const inp=(k,val,ph,cls)=>`<input data-t="${t}" data-i="${i}" data-k="${k}" placeholder="${ph}" value="${esc(val)}"${cls?` class="${cls}"`:''}>`;
+  if(t==='E')return `<div class="prow">${inp(0,r[0],'Question')}${inp(1,r[1],'Answer','ans')}${del}</div>`;
+  if(t==='F'){const it=r[0]||['','','',''];
+    return `<div class="fcard"><div class="prow">${inp('c',r[2]||'','Category, e.g. Rivers')}${del}</div><div class="four">${[0,1,2,3].map(k=>inp('i'+k,it[k]||'','Item '+(k+1))).join('')}</div><div class="prow"><span>Invented item:</span>${[1,2,3,4].map(k=>btn(k,'pfake',t+':'+i+':'+k,(+r[1]===k?'sel ':'')+'x')).join('')}</div></div>`}
+  return `<div class="prow">${inp(0,r,'Prompt')}${del}</div>`}
+function deckEdit(focusSel,scroll){
+  const d=deckById(editing);if(!d)return deckList();
+  const old=document.querySelector('#overlay .over>div'),top=scroll===true&&old?old.scrollTop:0,t=editTab,list=d.prompts[t]||(d.prompts[t]=[]);
+  openOverlay(`<div class="over"><div class="dk"><div class="sticky"><h2>Edit deck</h2>${btn('Done','deckdone',undefined,'main')}</div>
+    <input class="dname" data-f="name" maxlength="30" value="${esc(d.name)}" aria-label="Deck name">
+    <div class="tabs">${TYPES.map(k=>btn(TASK[k][0]+' ('+clean(k,d.prompts[k]).length+')','ptab',k,k===t?'sel':'')).join('')}</div>
+    <p>${HINT[t]} Empty or incomplete rows are ignored.</p>${list.map((r,i)=>promptRow(t,r,i,list.length)).join('')}${btn('Add a prompt','padd',t)}</div></div>`,focusSel||'#overlay [data-a=deckdone]');
+  const box=document.querySelector('#overlay .over>div');if(box&&scroll)box.scrollTop=scroll==='bottom'?box.scrollHeight:top}
+function exportDeck(id){const d=deckById(id);if(!d)return;const text=JSON.stringify({wagerDeck:1,name:d.name,prompts:d.prompts});
+  const done=()=>deckList('Deck copied. Paste it into a note or message to keep it or to move it to another device.');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>{prompt('Copy this deck:',text)});else prompt('Copy this deck:',text)}
+function importDeck(){const t=prompt('Paste a deck copied from The Wager:');if(!t)return;
+  try{const o=JSON.parse(t);if(!o||o.wagerDeck!==1||!o.prompts)throw 0;
+    const p={},bad=[];for(const k of TYPES){p[k]=clean(k,o.prompts[k]);if(p[k].length<5)bad.push(TASK[k][0])}
+    if(bad.length)return deckList('Not imported: fewer than 5 complete prompts for '+bad.join(', ')+'.');
+    decks.list.push({id:newId(),name:String(o.name||'Imported deck').slice(0,30),prompts:p});saveDecks();deckList('Deck imported.')}
+  catch(e){deckList('That text is not a Wager deck.')}}
+function deckClick(a,v){
+  switch(a){
+  case 'decks':deckList();return true;
+  case 'deckuse':decks.active=v;saveDecks();refreshGame();deckList();return true;
+  case 'deckedit':editing=v;editTab='E';deckEdit();return true;
+  case 'deckcopy':{const src=v==='std'?{name:'My deck',prompts:STD}:deckById(v);if(!src)return true;
+    const d={id:newId(),name:(v==='std'?'My deck':src.name+' copy').slice(0,30),prompts:JSON.parse(JSON.stringify(src.prompts))};
+    decks.list.push(d);saveDecks();editing=d.id;editTab='E';deckEdit();return true}
+  case 'deckdel':{const d=deckById(v);
+    if(d&&confirm('Delete the deck "'+d.name+'"?')){decks.list=decks.list.filter(x=>x!==d);if(decks.active===v)decks.active='std';saveDecks();refreshGame()}
+    deckList();return true}
+  case 'deckdone':deckDirty=false;refreshGame();deckList();return true;
+  case 'deckexport':exportDeck(v);return true;
+  case 'deckimport':importDeck();return true;
+  case 'ptab':editTab=v;deckEdit();return true;
+  case 'padd':{const d=deckById(editing),l=d.prompts[v]||(d.prompts[v]=[]);l.push(v==='E'?['','']:v==='F'?[['','','',''],1,'']:'');
+    saveDecks();deckDirty=true;deckEdit('#overlay [data-t="'+v+'"][data-i="'+(l.length-1)+'"]','bottom');return true}
+  case 'pdel':{const[t,i]=v.split(':'),d=deckById(editing);d.prompts[t].splice(+i,1);saveDecks();deckDirty=true;deckEdit(null,true);return true}
+  case 'pfake':{const[t,i,k]=v.split(':'),d=deckById(editing);d.prompts[t][+i][1]=+k;saveDecks();deckDirty=true;deckEdit(null,true);return true}
+  }
+  return false}
+// Typing in the editor is saved straight away
+document.addEventListener('input',e=>{const el=e.target;if(!editing||!el.closest||!el.closest('#overlay'))return;
+  const d=deckById(editing);if(!d)return;
+  if(el.dataset.f==='name'){d.name=el.value;saveDecks();return}
+  if(el.dataset.t===undefined)return;
+  const t=el.dataset.t,i=+el.dataset.i,k=el.dataset.k,row=d.prompts[t]&&d.prompts[t][i];if(row===undefined)return;
+  if(t==='E')row[+k]=el.value;
+  else if(t==='F'){if(k==='c')row[2]=el.value;else row[0][+k.slice(1)]=el.value}
+  else d.prompts[t][i]=el.value;
+  deckDirty=true;saveDecks()});
+
+// ---------- Quick tour: shown once at the first new game, replayable from Rules ----------
+const TKEY='wager-tour-v1';
+const tourSeen=()=>{try{return !!localStorage.getItem(TKEY)}catch(e){return true}};
+const tourMark=()=>{try{localStorage.setItem(TKEY,'1')}catch(e){}};
+const ico=k=>`<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#17212b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+const TOUR=[
+  {art:()=>[0,1,2,3].map(badge).join(''),h:'Race to square 100',p:["Be the first to reach square 100. Tokens don't score: they pay for moves, bets and traps.","Everyone plays on this one shared screen."]},
+  {art:()=>face(5,56)+face(2,56),h:'Your turn: roll, then choose',p:["Tap Roll the die, then move by the new roll or by your pocket die. The one you don't use becomes your next pocket die.","Pay 1 token to move one more or one less."]},
+  {art:()=>['E','N','M','F'].map(ico).join(''),h:'Yellow squares are tasks',p:["Stake 1 to 3 tokens, then take on the task. Succeed to win your stake, fail to lose it.","Everyone else can bet 1 token on how it goes."]},
+  {art:()=>['W','G','T'].map(ico).join('')+coin(),h:'Purple and blue squares',p:["Swap pocket dice, place a free gate, steal half of a rival's tokens, or collect 2 tokens from the bank."]},
+  {art:()=>'<span style="font-size:44px">▲ ▼</span>',h:'Ladders, snakes and gates',p:["Pay the toll to climb a ladder, or the bribe to stay above a snake. Can't pay? You stay or slide.","Spend 2 tokens to set a gate on a task square. A rival who lands on it pays you 3 tokens or goes back 6."]},
+  {art:()=>'',h:'Handy buttons',p:["Undo takes back a step. Rules is the full rulebook. Prompts lets you edit the question decks. New game starts over.","Have fun, and bet wisely."]}
+];
+let tourStep=0;
+function tour(i){tourStep=i;const c=TOUR[i],last=i===TOUR.length-1;
+  openOverlay(`<div class="over"><div class="tourcard"><div class="ico">${c.art()}</div><h2>${c.h}</h2>${c.p.map(x=>`<p>${esc(x)}</p>`).join('')}
+    <div class="dots">${TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
+    <div class="row" style="width:100%">${i?btn('Back','tourback'):''}${btn(last?'Start playing':'Next','tournext',undefined,'main',false,true)}</div>${last?'':btn('Skip the tour','tourskip')}</div></div>`,'#overlay [data-a=tournext]')}
 
 function setup(){
   const old=[...document.querySelectorAll('#overlay input')].map(i=>i.value);
@@ -287,7 +395,7 @@ function setup(){
 function rules(){
   openOverlay(`<div class="over"><div class="rules" style="padding-top:0">
 <style>.rules h3{margin:10px 0 0;font-size:19px}.rules p,.rules td,.rules th{font-size:16px;line-height:1.4}.rules ul,.rules ol{margin:0;padding-left:22px}.rules table{border-collapse:collapse;width:100%}.rules td,.rules th{border:1px solid #c5ccd3;padding:6px 8px;text-align:left;vertical-align:top}.rules>*{flex:none}</style>
-<div style="position:sticky;top:0;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;border-bottom:2px solid #17212b"><h2>Rules</h2>${btn('Close','close',undefined,'main')}</div>
+<div style="position:sticky;top:0;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;border-bottom:2px solid #17212b"><h2>Rules</h2><span style="display:flex;gap:8px">${btn('Quick tour','tour')}${btn('Close','close',undefined,'main')}</span></div>
 
 <h3>Goal</h3>
 <p>Be the first to reach square 100 or beyond. You don't need an exact number. Tokens don't count towards winning, and there is no time limit.</p>
@@ -355,6 +463,8 @@ function rules(){
 <h3>Controls</h3>
 <ul><li><b>Undo</b> takes back a step. Rolling again after Undo gives the same number.</li>
 <li><b>New game</b> starts over. The current game is otherwise saved on this device.</li>
+<li><b>Prompts</b> opens your question decks: switch deck, copy a deck and edit the copy, or share and import decks. Decks are saved on this device.</li>
+<li><b>Quick tour</b> (top of this window) replays the short introduction.</li>
 <li>Keyboard: <b>Enter</b> presses the highlighted button, <b>arrows</b> move the highlight (or scroll these rules), <b>Esc</b> closes a window or cancels a gate purchase.</li></ul>
 </div></div>`,'#overlay [data-a=close]');
 }
@@ -366,9 +476,14 @@ document.addEventListener('click',e=>{
   if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{});
   if(a==='newgame') return setup();
   if(a==='rules') return rules();
+  if(deckClick(a,v)) return;
+  if(a==='tour') return tour(0);
+  if(a==='tourback') return tour(tourStep-1);
+  if(a==='tournext') return tourStep>=TOUR.length-1?(closeOverlay(),focusNext()):tour(tourStep+1);
+  if(a==='tourskip'){closeOverlay();return focusNext()}
   if(a==='close'){closeOverlay();return focusNext()}
   if(a==='count'){setupCount=+v;setup();return document.querySelector(`#overlay [data-a=count][data-v="${v}"]`).focus()}
-  if(a==='startgame'){const names=[...document.querySelectorAll('#overlay input')].map((i,k)=>i.value.trim()||'Player '+(k+1));stopTimer();clearDice();start(names);closeOverlay();save();return render()}
+  if(a==='startgame'){const names=[...document.querySelectorAll('#overlay input')].map((i,k)=>i.value.trim()||'Player '+(k+1));stopTimer();clearDice();start(names);closeOverlay();save();render();if(!tourSeen()){tourMark();tour(0)}return}
   if(a==='timer'){
     if(tick){stopTimer();return render('#action [data-a=timer]')}
     timeLeft=+v;tick=setInterval(()=>{timeLeft--;const c=$('clock');if(c)c.textContent=timeLeft>0?timeLeft:'Time!';if(timeLeft<=0){clearInterval(tick);tick=null;timeLeft=null}},1000);
@@ -401,7 +516,7 @@ document.addEventListener('keydown',e=>{
   if(k==='Escape'){if(open&&S){closeOverlay();focusNext()}else if(S&&S.gateMode==='buy'){S.gateMode=null;save();render()}return}
   if(el&&el.tagName==='INPUT'){
     if(k==='Enter'){e.preventDefault();const all=[...document.querySelectorAll('#overlay input')],nxt=all[all.indexOf(el)+1];
-      if(nxt)nxt.focus();else document.querySelector('[data-a=startgame]').click()}
+      if(nxt)nxt.focus();else{const sg=document.querySelector('[data-a=startgame]');if(sg)sg.click()}}
     return}
   const gate=!open&&S&&S.gateMode;
   if(k.startsWith('Arrow')){e.preventDefault();
@@ -416,4 +531,4 @@ document.addEventListener('keydown',e=>{
     if(gate){if(kbSq){const snap=JSON.stringify(S);if(ACT.place(kbSq)!==false){history.push(snap);save();render()}}return}
     const def=document.querySelector((open?'#overlay':'#action')+' [data-default]');if(def)def.click()}
 });
-load();render();if(!S)setup();
+loadDecks();load();render();if(!S)setup();

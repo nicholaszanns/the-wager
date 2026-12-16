@@ -55,6 +55,8 @@ In Mind meld and Category duel the next player takes part, so they can't bet on 
 - Tap or click to play.
 - On a keyboard: **Enter** presses the highlighted button, **arrow keys** move the highlight, **Esc** closes a window or cancels a gate purchase.
 - **Undo** reverses a mistake. Progress is saved on the device.
+- **Rules** is the full rulebook. **Quick tour** (top of the Rules window) replays the short introduction, which also appears once at the first new game.
+- **Prompts** opens your question decks (see below).
 
 ## Install on an iPad
 
@@ -62,7 +64,9 @@ Open the link in Safari, tap **Share → Add to Home Screen**, then open it once
 
 ## Editing the prompts
 
-There are 210 prompts in `prompts.js` (30 for each task), in English and Vietnamese, with about a fifth on linguistics. ◆ marks the more serious ones. The top of the file explains the format of each task's prompts. Keep each line's quotes and comma, or the game may not load.
+**In the app:** tap **Prompts** to switch decks, copy the Standard deck and edit the copy, add or delete prompts, and share or import decks (Share copies a deck as text you can paste into a note or message). Decks are saved on the device, so use Share to keep a backup or move a deck to another device. A deck needs at least 5 complete prompts for each task.
+
+**In the file:** the Standard deck is `prompts.js`: 210 prompts (30 for each task), in English and Vietnamese, with about a fifth on linguistics. ◆ marks the more serious ones. The top of the file explains the format of each task's prompts. Keep each line's quotes and comma, or the game may not load.
 
 ## Files
 

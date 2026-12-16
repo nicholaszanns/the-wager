@@ -27,6 +27,25 @@ html,body{margin:0;height:100%;background:#eef1f4;color:#17212b;font-family:-app
 .opts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 32px;font-size:clamp(22px,3.2vw,40px);font-weight:700;text-align:left}
 .opts li{display:flex;gap:12px;align-items:center;margin:0;font-size:inherit;line-height:1.15}
 .opts b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#17212b;color:#fff;font-size:.65em}
+.sticky{position:sticky;top:0;z-index:1;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;border-bottom:2px solid #17212b}
+.over>.dk{padding-top:0}
+.deck{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:2px solid #17212b;border-radius:12px;padding:8px}
+.deck.on{background:#fff6d6}
+.deck b{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.deck button,.tabs button,.prow button{min-height:40px;font-size:15px;padding:4px 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.prow{display:flex;gap:6px;align-items:center}
+.prow input,.four input,.dname{font-size:17px;padding:8px}
+.prow input.ans{flex:.6}
+.prow button.x{width:44px;flex:none;padding:0}
+.fcard{display:flex;flex-direction:column;gap:6px;border:2px solid #c5ccd3;border-radius:12px;padding:8px}
+.four{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.note{background:#fff6d6;border-radius:8px;padding:8px 10px}
+.tourcard{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.tourcard .ico{display:flex;gap:14px;align-items:center;justify-content:center;min-height:56px}
+.tourcard .ico svg{width:56px;height:56px}
+.tourcard h2{font-size:28px}.tourcard p{font-size:19px}
+.dots{display:flex;gap:8px}.dots i{width:10px;height:10px;border-radius:50%;background:#c5ccd3}.dots i.on{background:#17212b}
 .mid{display:flex;gap:10px;justify-content:center;padding:10px;border-block:2px dashed #7b8794}
 #board{width:100%;height:100%;display:block;touch-action:manipulation}
 #side{width:350px;flex:none;display:flex;flex-direction:column;gap:10px;min-height:0}
@@ -52,7 +71,7 @@ button:disabled{opacity:.3}
 .die{font-size:34px;line-height:1;min-height:72px}
 .die{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.die span{display:flex;align-items:center;gap:10px}.die small{font-size:13px}
 .timer{font-size:52px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
-#tools{display:flex;gap:8px}#tools button{flex:1;font-size:15px;min-height:44px}
+#tools{display:flex;gap:8px}#tools button{flex:1;font-size:14px;min-height:44px;padding:4px;white-space:nowrap}
 .over{position:fixed;inset:0;background:rgba(15,23,32,.7);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
 .over>div{background:#fff;border-radius:18px;padding:22px;width:min(640px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 input{font:inherit;font-size:19px;padding:10px;border-radius:10px;border:2px solid #7b8794;flex:1;min-width:0}
@@ -78,7 +97,7 @@ li{margin-bottom:6px;font-size:16px;line-height:1.35}
 <div id="side">
 <div class="card" id="players"></div>
 <div class="card" id="action"></div>
-<div id="tools"><button data-a="undo">Undo</button><button data-a="rules">Rules</button><button data-a="newgame">New game</button></div>
+<div id="tools"><button data-a="undo">Undo</button><button data-a="rules">Rules</button><button data-a="decks">Prompts</button><button data-a="newgame">New game</button></div>
 </div>
 </div>
 <div id="overlay"></div>
